@@ -1,0 +1,9 @@
+# FamCast cloud: the phone app (public/) and the API (netlify/functions/) live in cloud/.
+[build]
+  base = "cloud"
+  publish = "public"
+  command = "echo 'no build step'"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

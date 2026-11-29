@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FamCast</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FamCast">
+<meta name="theme-color" content="#1b2a6b">
+<style>
+  :root { --bg1: #1b2a6b; --bg2: #2f5fd0; --gold: #ffd27a; --ink: #0f1830; --card: #ffffff; --muted: #66708a; --line: #e6e9f2; --green: #2fa86b; --red: #d6455d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #f3f5fb; }
+  header { background: linear-gradient(135deg, var(--bg1), var(--bg2)); color: #fff; padding: calc(env(safe-area-inset-top) + 18px) 20px 26px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 26px; letter-spacing: -0.5px; }
+  .brand img { width: 36px; height: 36px; border-radius: 9px; }
+  .brand span { color: var(--gold); }
+  header p { margin: 8px 0 0; opacity: 0.85; font-size: 15px; }
+  main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 30px); max-width: 560px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 18px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(20, 30, 60, 0.06); }
+  h2 { font-size: 19px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin: 12px 0 6px; }
+  input { width: 100%; font-size: 17px; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #fbfcff; color: var(--ink); }
+  input:focus { outline: none; border-color: var(--bg2); }
+  button { width: 100%; font-size: 17px; font-weight: 700; padding: 14px; border: 0; border-radius: 14px; background: var(--bg2); color: #fff; margin-top: 14px; }
+  button.ghost { background: #eef2fd; color: var(--bg2); }
+  button.small { width: auto; font-size: 14px; padding: 8px 12px; margin: 0; border-radius: 10px; }
+  button.danger { background: #fdeef1; color: var(--red); }
+  button:disabled { opacity: 0.5; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row .name { font-weight: 600; font-size: 16px; }
+  .row .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .pill { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #eef2fd; color: var(--bg2); }
+  .note { font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .err { color: var(--red); font-size: 14px; margin-top: 10px; min-height: 1em; }
+  .ok { color: var(--green); font-size: 14px; margin-top: 10px; }
+  .code { font: 700 24px ui-monospace, Menlo, monospace; letter-spacing: 2px; text-align: center; padding: 16px; background: #fff7e3; border: 2px dashed var(--gold); border-radius: 14px; margin: 12px 0; user-select: all; -webkit-user-select: all; }
+  .codein { text-transform: uppercase; letter-spacing: 6px; font: 700 26px ui-monospace, Menlo, monospace; text-align: center; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button { margin: 0; padding: 10px; font-size: 15px; }
+  .hidden { display: none; }
+  .soon { opacity: 0.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/apple-touch-icon.png" alt=""><div>Fam<span>Cast</span></div></div>
+  <p id="sub">Your family calendar on every TV and phone.</p>
+</header>
+<main id="app"></main>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var token = null;
+  try { token = localStorage.getItem('famcast-token'); } catch (e) {}
+  var fam = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function save(t) { token = t; try { if (t) localStorage.setItem('famcast-token', t); else localStorage.removeItem('famcast-token'); } catch (e) {} }
+  function api(method, path, body) {
+    var h = { 'content-type': 'application/json' };
+    if (token) h.authorization = 'Bearer ' + token;
+    return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); })
+      .catch(function () { return { _status: 0, error: 'No connection. Check your internet and try again.' }; });
+  }
+  function ago(t) {
+    if (!t) return 'not yet';
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago';
+  }
+  function $(id) { return document.getElementById(id); }
+  function busy(btn, on) { btn.disabled = on; }
+
+  // ---------- signed out ----------
+  function welcome(tab) {
+    var join = /#join=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (join) tab = 'join';
+    tab = tab || 'start';
+    app.innerHTML =
+      '<div class="tabs"><button class="' + (tab === 'start' ? '' : 'ghost') + '" data-tab="start">Start a family</button>' +
+      '<button class="' + (tab === 'back' ? '' : 'ghost') + '" data-tab="back">Sign back in</button></div>' +
+      (tab === 'start' ?
+        '<div class="card"><h2>Start your family</h2><p class="note">One family account works on every TV in your house and everyone’s phone.</p>' +
+        '<label>Family name</label><input id="fname" placeholder="The Longorias" autocomplete="off">' +
+        '<label>Your name</label><input id="yname" placeholder="Dad" autocomplete="given-name">' +
+        '<button id="go">Create family</button><div class="err" id="err"></div></div>' :
+      tab === 'join' ?
+        '<div class="card"><h2>Join your family</h2><p class="note">You’ve been invited to a FamCast family.</p>' +
+        '<label>Your name</label><input id="yname" placeholder="Mom" autocomplete="given-name">' +
+        '<button id="go">Join</button><div class="err" id="err"></div></div>' :
+        '<div class="card"><h2>Sign back in</h2><p class="note">Use the recovery code you saved when you created your family. Or ask someone in your family to send you an invite from their FamCast app.</p>' +
+        '<label>Recovery code</label><input id="rcode" placeholder="ABCD-EFGH-JKLM" autocapitalize="characters" autocomplete="off">' +
+        '<button id="go">Sign in</button><div class="err" id="err"></div></div>');
+    [].forEach.call(app.querySelectorAll('[data-tab]'), function (b) { b.onclick = function () { history.replaceState(null, '', '/'); welcome(b.getAttribute('data-tab')); }; });
+    $('go').onclick = function () {
+      var b = this; busy(b, true);
+      var p = tab === 'start' ? api('POST', '/api/family', { familyName: $('fname').value, yourName: $('yname').value })
+        : tab === 'join' ? api('POST', '/api/join', { invite: join[1], yourName: $('yname').value })
+        : api('POST', '/api/recover', { code: $('rcode').value });
+      p.then(function (r) {
+        busy(b, false);
+        if (!r.token) { $('err').textContent = r.error || 'That didn’t work. Please try again.'; return; }
+        save(r.token); fam = r.family;
+        history.replaceState(null, '', '/');
+        if (r.recoveryCode) showRecovery(r.recoveryCode); else home();
+      });
+    };
+  }
+
+  function showRecovery(code) {
+    app.innerHTML = '<div class="card"><h2>Save your recovery code</h2>' +
+      '<p class="note">If you ever lose this phone or sign out, this code gets you back into your family. Take a screenshot or save it in your Notes. You won’t see it again.</p>' +
+      '<div class="code">' + esc(code) + '</div>' +
+      '<button id="copy" class="ghost">Copy code</button><button id="done">I saved it</button></div>';
+    $('copy').onclick = function () { try { navigator.clipboard.writeText(code); this.textContent = 'Copied'; } catch (e) {} };
+    $('done').onclick = home;
+  }
+
+  // ---------- signed in ----------
+  function home() {
+    api('GET', '/api/me').then(function (r) {
+      if (r._status === 401) { save(null); return welcome('back'); }
+      if (!r.family) { app.innerHTML = '<div class="card"><p class="err">' + esc(r.error || 'Couldn’t load your family.') + '</p><button id="retry">Try again</button></div>'; $('retry').onclick = home; return; }
+      fam = r.family; draw();
+    });
+  }
+
+  function draw(msg) {
+    $('sub').textContent = fam.name;
+    var me = fam.members.filter(function (m) { return m.id === fam.you; })[0] || {};
+    app.innerHTML =
+      '<div class="card"><h2>TVs</h2>' +
+        (fam.tvs.length ? fam.tvs.map(function (t) {
+          return '<div class="row"><div><div class="name">' + esc(t.name) + '</div><div class="sub">Last checked in ' + ago(t.lastSeen) + '</div></div>' +
+            '<button class="small ghost" data-rename="' + esc(t.id) + '">Rename</button><button class="small danger" data-remove="' + esc(t.id) + '">Remove</button></div>';
+        }).join('') : '<p class="note">No TVs yet. Open FamCast on a TV and it will show a 6-letter code.</p>') +
+        '<label>Add a TV: enter the code on its screen</label><input id="tvcode" class="codein" maxlength="7" placeholder="ABC123" autocapitalize="characters" autocomplete="off">' +
+        '<button id="addtv">Add TV</button><div class="err" id="tverr"></div>' + (msg ? '<div class="ok">' + esc(msg) + '</div>' : '') +
+      '</div>' +
+      '<div class="card"><h2>Family</h2>' +
+        fam.members.map(function (m) { return '<div class="row"><div class="name">' + esc(m.name) + (m.id === fam.you ? ' (you)' : '') + '</div>' + (m.role === 'owner' ? '<span class="pill">Owner</span>' : '') + '</div>'; }).join('') +
+        '<button id="invite" class="ghost">Invite someone</button><div class="note" id="invnote"></div>' +
+      '</div>' +
+      '<div class="card soon"><h2>Calendar, commute &amp; settings</h2><p class="note">Coming next: your week, planned trips, places, chores and every TV setting, editable from here.</p></div>' +
+      '<button id="signout" class="ghost">Sign out of this phone</button>';
+
+    $('addtv').onclick = function () {
+      var b = this; busy(b, true);
+      api('POST', '/api/pair/claim', { code: $('tvcode').value }).then(function (r) {
+        busy(b, false);
+        if (!r.ok) { $('tverr').textContent = r.error || 'That didn’t work.'; return; }
+        setTimeout(home, 2500);
+        $('tverr').textContent = '';
+        $('tvcode').value = '';
+        draw('Added. The TV will finish setting up in a few seconds.');
+      });
+    };
+    $('invite').onclick = function () {
+      api('POST', '/api/invite').then(function (r) {
+        if (!r.inviteUrl) { $('invnote').textContent = r.error || 'Couldn’t make an invite.'; return; }
+        var text = 'Join our family on FamCast: ' + r.inviteUrl;
+        if (navigator.share) navigator.share({ title: 'FamCast invite', text: text }).catch(function () {});
+        else { try { navigator.clipboard.writeText(r.inviteUrl); } catch (e) {} }
+        $('invnote').textContent = 'Invite link (good for 7 days): ' + r.inviteUrl;
+      });
+    };
+    [].forEach.call(app.querySelectorAll('[data-remove]'), function (b) {
+      b.onclick = function () {
+        if (!confirm('Remove this TV from your family? It will stop showing your calendar.')) return;
+        api('POST', '/api/devices/remove', { id: b.getAttribute('data-remove') }).then(function (r) { if (r.family) { fam = r.family; draw(); } });
+      };
+    });
+    [].forEach.call(app.querySelectorAll('[data-rename]'), function (b) {
+      b.onclick = function () {
+        var n = prompt('Name this TV (like Living room):');
+        if (!n) return;
+        api('POST', '/api/devices/rename', { id: b.getAttribute('data-rename'), name: n }).then(function (r) { if (r.family) { fam = r.family; draw(); } });
+      };
+    });
+    $('signout').onclick = function () {
+      if (!confirm('Sign out of this phone? You’ll need your recovery code or an invite to get back in.')) return;
+      api('POST', '/api/signout').then(function () { save(null); $('sub').textContent = 'Your family calendar on every TV and phone.'; welcome(); });
+    };
+  }
+
+  if (token && !/#join=/.test(location.hash)) home(); else welcome();
+})();
+</script>
+</body>
+</html>

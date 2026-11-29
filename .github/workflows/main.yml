@@ -1,6 +1,8 @@
 name: Build the TV app
 on:
   push:
+    paths:
+      - familycal-source.zip
   workflow_dispatch:
 permissions:
   contents: write

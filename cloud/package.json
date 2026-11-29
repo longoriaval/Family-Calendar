@@ -1,0 +1,11 @@
+{
+  "name": "famcast-cloud",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  },
+  "scripts": {
+    "test": "node test/run.mjs"
+  }
+}
