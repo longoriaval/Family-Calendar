@@ -1,0 +1,29 @@
+name: Build the TV app
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the app code
+        run: unzip -o familycal-source.zip -d .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build the app file
+        run: gradle assembleRelease --no-daemon
+      - name: Publish the download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk familycal.apk
+          gh release delete tv-app --yes --cleanup-tag || true
+          gh release create tv-app familycal.apk --title "Family Calendar TV app" --notes "Build ${{ github.run_number }}"
