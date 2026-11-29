@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FamCast</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -167,7 +168,7 @@
         var text = 'Join our family on FamCast: ' + r.inviteUrl;
         if (navigator.share) navigator.share({ title: 'FamCast invite', text: text }).catch(function () {});
         else { try { navigator.clipboard.writeText(r.inviteUrl); } catch (e) {} }
-        $('invnote').textContent = 'Invite link (good for 7 days): ' + r.inviteUrl;
+        $('invnote').textContent = 'Invite link for one person, good for 7 days: ' + r.inviteUrl;
       });
     };
     [].forEach.call(app.querySelectorAll('[data-remove]'), function (b) {
